@@ -1,0 +1,367 @@
+// prisma/schema.prisma
+// Farmer-Buyer Marketplace — Phase 1 + Phase 2 Extended Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════
+
+enum Role {
+  farmer
+  buyer
+}
+
+enum AddressType {
+  HOME       // ghar ka address
+  FARM       // khet ka address
+  WAREHOUSE  // godown / storage
+  OFFICE     // office address
+  OTHER
+}
+
+enum Season {
+  KHARIF   // June–November (paddy, maize, cotton)
+  RABI     // November–April (wheat, mustard, gram)
+  ZAID     // April–June (cucumber, watermelon)
+  PERENNIAL // saal bhar (sugarcane, banana)
+}
+
+enum CropStatus {
+  UPCOMING    // abhi boya nahi / abhi ready nahi
+  GROWING     // khet mein uga raha hai
+  READY       // harvest ke liye ready
+  AVAILABLE   // market mein available hai
+  RESERVED    // kisi buyer ne book kar liya
+  SOLD        // bik gaya
+}
+
+enum OwnershipType {
+  OWNED    // apni zameen
+  LEASED   // lease pe li hui
+  RENTED   // rent pe li hui
+  SHARED   // shared / batai
+}
+
+enum IrrigationType {
+  RAINFED   // barish pe depend
+  CANAL     // nahar
+  TUBE_WELL // borewell / tubewell
+  DRIP      // drip irrigation
+  SPRINKLER // sprinkler
+  POND      // talab
+}
+
+enum SoilType {
+  ALLUVIAL   // domat / alluvial (UP, Bihar)
+  BLACK      // kaali mitti (Maharashtra, MP)
+  RED        // laal mitti
+  LATERITE   // laterite
+  DESERT     // reti / marudhhomi
+  MOUNTAIN   // pahadi mitti
+  OTHER
+}
+
+enum CollectionStatus {
+  PROMISED   // farmer ne dene ka wada kiya hai (commitment)
+  PENDING    // hamare paas aana baaki hai (scheduled but not received)
+  RECEIVED   // hamne le liya (completed)
+  PARTIAL    // kuch mila, kuch baaki
+  CANCELLED  // cancel ho gaya
+}
+
+enum Unit {
+  KG
+  QUINTAL  // 100 kg
+  TON      // 1000 kg
+  GRAM
+  LITRE
+  PIECE
+  DOZEN
+  BAG      // bori / bag (approx 50-100kg)
+}
+
+// ═══════════════════════════════════════════════════════════════
+// USER — shared auth record for both farmer and buyer
+// ═══════════════════════════════════════════════════════════════
+
+model User {
+  id         Int       @id @default(autoincrement())
+  phone      String    @unique
+  firstName  String?
+  lastName   String?
+  email      String?   @unique
+  isVerified Boolean   @default(false)
+  role       Role?
+  otp        String?
+  otpExpiry  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  farmer     Farmer?
+  buyer      Buyer?
+  addresses  Address[]  // user ke saare addresses
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADDRESS — reusable, polymorphic address table
+// Farmer, Buyer, Plot sab iski reference le sakte hain
+// ═══════════════════════════════════════════════════════════════
+
+model Address {
+  id           Int         @id @default(autoincrement())
+  userId       Int
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  addressType  AddressType @default(HOME)
+  isPrimary    Boolean     @default(false)  // default address flag
+
+  // ── Street / locality ──────────────────────────────────────
+  addressLine1 String?
+  addressLine2 String?
+  landmark     String?
+
+  // ── Area details ───────────────────────────────────────────
+  village      String?
+  tehsil       String?   // block / tehsil
+  district     String?
+  state        String?
+  pincode      String?
+  country      String?   @default("India")
+
+  // ── GPS coordinates ────────────────────────────────────────
+  latitude     Float?
+  longitude    Float?
+
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  // Back-relations
+  plots        Plot[]      // plots linked to this farm address
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FARMER — profile of a registered farmer
+// ═══════════════════════════════════════════════════════════════
+
+model Farmer {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // ── Basic info ─────────────────────────────────────────────
+  fullName          String?
+  dateOfBirth       DateTime?
+  profilePhotoUrl   String?
+
+  // ── Financial info ─────────────────────────────────────────
+  bankAccountNumber String?
+  bankIfscCode      String?
+  upiId             String?
+
+  // ── Status ─────────────────────────────────────────────────
+  isProfileComplete Boolean   @default(false)
+  isActive          Boolean   @default(true)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Back-relations
+  crops             CropDetail[]
+  plots             Plot[]
+  collections       Collection[]
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BUYER — profile of a registered buyer
+// ═══════════════════════════════════════════════════════════════
+
+model Buyer {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // ── Business info ──────────────────────────────────────────
+  businessName      String?
+  gstNumber         String?
+  panNumber         String?
+
+  // ── Financial info ─────────────────────────────────────────
+  bankAccountNumber String?
+  upiId             String?
+
+  // ── Status ─────────────────────────────────────────────────
+  isProfileComplete Boolean   @default(false)
+  isActive          Boolean   @default(true)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Back-relations
+  collections       Collection[]
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PLOT — farmer ka khet / zameen ka record
+// ═══════════════════════════════════════════════════════════════
+
+model Plot {
+  id                Int            @id @default(autoincrement())
+  farmerId          Int
+  farmer            Farmer         @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  // Optional link to a saved address (farm address)
+  addressId         Int?
+  address           Address?       @relation(fields: [addressId], references: [id])
+
+  // ── Identity ───────────────────────────────────────────────
+  plotName          String?        // e.g. "North Field", "Bada Khet"
+  khasraNumber      String?        // government survey / khasra number
+  surveyNumber      String?        // survey number on land record
+
+  // ── Size ───────────────────────────────────────────────────
+  areaBigha         Float?         // area in Bigha (common in UP/Bihar/MP)
+  areaAcres         Float?         // area in Acres
+  areaHectares      Float?         // area in Hectares
+
+  // ── Location (direct, if no Address record) ────────────────
+  village           String?
+  district          String?
+  state             String?
+  latitude          Float?
+  longitude         Float?
+
+  // ── Land details ───────────────────────────────────────────
+  soilType          SoilType?
+  irrigationType    IrrigationType?
+  ownershipType     OwnershipType   @default(OWNED)
+
+  // ── Status ─────────────────────────────────────────────────
+  isActive          Boolean         @default(true)
+  notes             String?         // any extra notes
+
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  // Back-relations
+  crops             CropDetail[]    // crops grown on this plot
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CROP DETAIL — farmer ke crops ka record
+// Ek farmer ke multiple crops ho sakte hain
+// Ek crop ek specific plot pe bhi link ho sakta hai
+// ═══════════════════════════════════════════════════════════════
+
+model CropDetail {
+  id                Int         @id @default(autoincrement())
+  farmerId          Int
+  farmer            Farmer      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  // Optional: kaunse plot pe ugaya
+  plotId            Int?
+  plot              Plot?       @relation(fields: [plotId], references: [id])
+
+  // ── Crop identity ──────────────────────────────────────────
+  cropName          String      // e.g. "Wheat", "Paddy", "Tomato"
+  variety           String?     // e.g. "HD-2967", "Basmati 1121"
+  season            Season?
+
+  // ── Quantity ───────────────────────────────────────────────
+  totalHarvest      Decimal?    @db.Decimal(10, 2)  // expected total
+  availableQuantity Decimal?    @db.Decimal(10, 2)  // currently available
+  unit              Unit        @default(QUINTAL)
+
+  // ── Pricing ────────────────────────────────────────────────
+  pricePerUnit      Decimal?    @db.Decimal(10, 2)  // farmer's asking price
+  minimumPrice      Decimal?    @db.Decimal(10, 2)  // minimum acceptable price
+  currency          String      @default("INR")
+
+  // ── Dates ──────────────────────────────────────────────────
+  sowingDate        DateTime?   // baayi ki date
+  harvestDate       DateTime?   // expected harvest date
+  listedAt          DateTime?   // jab market mein dala
+
+  // ── Status ─────────────────────────────────────────────────
+  status            CropStatus  @default(UPCOMING)
+
+  // ── Media ──────────────────────────────────────────────────
+  // Store as JSON array of URLs e.g. ["https://...jpg", "https://...jpg"]
+  imageUrls         Json?       @default("[]")
+
+  // ── Notes ──────────────────────────────────────────────────
+  notes             String?
+  isActive          Boolean     @default(true)
+
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  // Back-relations
+  collections       Collection[]
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COLLECTION — hamari dealings with farmers
+//
+// Ye table track karta hai:
+//   PROMISED  → Farmer ne dene ka wada kiya (commitment)
+//   PENDING   → Schedule hua hai, abhi mila nahi
+//   RECEIVED  → Hamne farmer se le liya
+//   PARTIAL   → Kuch mila, baaki pending
+//   CANCELLED → Deal cancel ho gayi
+// ═══════════════════════════════════════════════════════════════
+
+model Collection {
+  id                  Int              @id @default(autoincrement())
+
+  // ── Who ────────────────────────────────────────────────────
+  farmerId            Int
+  farmer              Farmer           @relation(fields: [farmerId], references: [id])
+
+  buyerId             Int?             // agar specific buyer ke liye hai
+  buyer               Buyer?           @relation(fields: [buyerId], references: [id])
+
+  // ── What crop ──────────────────────────────────────────────
+  cropDetailId        Int?
+  cropDetail          CropDetail?      @relation(fields: [cropDetailId], references: [id])
+  cropName            String           // denormalized for quick access
+
+  // ── Quantity ───────────────────────────────────────────────
+  promisedQuantity    Decimal          @db.Decimal(10, 2)  // farmer ne kitne dene ka wada kiya
+  pendingQuantity     Decimal          @db.Decimal(10, 2) @default(0)  // abhi aana baaki
+  receivedQuantity    Decimal          @db.Decimal(10, 2) @default(0)  // hamne le liya
+  unit                Unit             @default(QUINTAL)
+
+  // ── Pricing ────────────────────────────────────────────────
+  agreedPricePerUnit  Decimal?         @db.Decimal(10, 2)  // agreed rate
+  totalValue          Decimal?         @db.Decimal(12, 2)  // promisedQty * agreedPrice
+  paidAmount          Decimal          @db.Decimal(12, 2) @default(0)  // advance/payment done
+  currency            String           @default("INR")
+
+  // ── Status ─────────────────────────────────────────────────
+  status              CollectionStatus @default(PROMISED)
+
+  // ── Dates ──────────────────────────────────────────────────
+  promisedDate        DateTime?        // farmer ne kab dene ka kaha
+  scheduledDate       DateTime?        // pickup / delivery schedule
+  receivedDate        DateTime?        // actually kab mila
+  dueDate             DateTime?        // last date for delivery
+
+  // ── Notes ──────────────────────────────────────────────────
+  notes               String?          // any special remarks
+  internalNotes       String?          // internal team notes (not shown to farmer)
+
+  // ── Tracking ───────────────────────────────────────────────
+  createdBy           Int?             // userId of staff who created this entry
+  updatedBy           Int?             // userId of staff who last updated
+
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+}
