@@ -1,6 +1,3 @@
-// src/common/utils.js
-// Shared utility functions used across the application
-
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 
@@ -39,29 +36,9 @@ function verifyToken(token) {
   return jwt.verify(token, config.jwtSecret);
 }
 
-/**
- * Build a success response object
- * @param {string} message
- * @param {any} data
- */
-function successResponse(message, data = null) {
-  return { success: true, message, data };
-}
-
-/**
- * Build an error response object
- * @param {string} message
- * @param {any} [data]
- */
-function errorResponse(message, data = null) {
-  return { success: false, message, data };
-}
-
 module.exports = {
   generateOtp,
   otpExpiryDate,
   signToken,
   verifyToken,
-  successResponse,
-  errorResponse,
 };

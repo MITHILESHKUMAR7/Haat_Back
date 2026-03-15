@@ -1,7 +1,7 @@
 // src/modules/plot/service.js
 
 const plotRepo = require('./repository');
-const farmerRepo = require('../farmer/repository');
+const farmerRepo = require('../farmer/farmer.repository');
 const logger = require('../../common/logger');
 
 const ALLOWED = [

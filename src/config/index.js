@@ -1,6 +1,3 @@
-// src/config/index.js
-// Central place for all config values loaded from .env
-
 require('dotenv').config();
 
 const config = {

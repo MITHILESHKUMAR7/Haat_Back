@@ -1,7 +1,7 @@
 // src/modules/collection/service.js
 
 const repo = require('./repository');
-const farmerRepo = require('../farmer/repository');
+const farmerRepo = require('../farmer/farmer.repository');
 const logger = require('../../common/logger');
 
 const ALLOWED_CREATE = [

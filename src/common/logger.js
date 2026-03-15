@@ -1,6 +1,3 @@
-// src/common/logger.js
-// Simple wrapper around console — swap with winston/pino in production
-
 const config = require('../config');
 
 const logger = {

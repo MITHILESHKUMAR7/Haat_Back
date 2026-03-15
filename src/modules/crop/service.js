@@ -1,7 +1,7 @@
 // src/modules/crop/service.js
 
 const cropRepo = require('./repository');
-const farmerRepo = require('../farmer/repository');
+const farmerRepo = require('../farmer/farmer.repository');
 const logger = require('../../common/logger');
 
 const ALLOWED = [

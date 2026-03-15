@@ -95,8 +95,7 @@ enum Unit {
 model User {
   id         Int       @id @default(autoincrement())
   phone      String    @unique
-  firstName  String?
-  lastName   String?
+  name       String?
   email      String?   @unique
   isVerified Boolean   @default(false)
   role       Role?

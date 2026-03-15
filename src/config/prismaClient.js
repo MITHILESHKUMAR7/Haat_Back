@@ -1,6 +1,3 @@
-// src/config/prismaClient.js
-// Singleton Prisma Client — import this everywhere you need DB access
-
 const { PrismaClient } = require('@prisma/client');
 
 // Global singleton to avoid creating multiple connections in dev (hot reload)

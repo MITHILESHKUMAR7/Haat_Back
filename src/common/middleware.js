@@ -1,8 +1,6 @@
-// src/common/middleware.js
-// Shared Express middlewares
-
-const { verifyToken, errorResponse } = require('./utils');
+const { verifyToken } = require('./utils');
 const logger = require('./logger');
+const { UNAUTHORIZED, SERVER_ERROR, NOT_FOUND } = require('../utils/httpsResponse');
 
 /**
  * JWT Authentication Middleware
@@ -12,7 +10,7 @@ function authenticateJWT(req, res, next) {
   const authHeader = req.headers['authorization'];
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json(errorResponse('Unauthorized: No token provided'));
+    return UNAUTHORIZED(res, 'Unauthorized: Invalid or expired token');
   }
 
   const token = authHeader.split(' ')[1];
@@ -27,7 +25,7 @@ function authenticateJWT(req, res, next) {
     next();
   } catch (err) {
     logger.warn('JWT verification failed', err.message);
-    return res.status(401).json(errorResponse('Unauthorized: Invalid or expired token'));
+    return UNAUTHORIZED(res, 'Unauthorized: Invalid or expired token');
   }
 }
 
@@ -36,14 +34,14 @@ function authenticateJWT(req, res, next) {
  */
 function globalErrorHandler(err, req, res, next) {
   logger.error('Unhandled error', err);
-  return res.status(500).json(errorResponse('Internal server error'));
+  return SERVER_ERROR(res, 'Internal Server Error');
 }
 
 /**
  * 404 handler
  */
 function notFoundHandler(req, res) {
-  return res.status(404).json(errorResponse(`Route ${req.method} ${req.originalUrl} not found`));
+  return NOT_FOUND(res, `Route ${req.method} ${req.originalUrl} not found`);
 }
 
 module.exports = {
