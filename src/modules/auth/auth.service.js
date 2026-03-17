@@ -13,20 +13,27 @@ async function sendOtp({ phone, role, name }) {
     await authRepo.updateUserOtp(user.id, {
       otp,
       otpExpiry,
-      firstName: name
+      name,
+      altNumber: user.altNumber || user.phone
     });
   } else {
     user = await authRepo.createUser({
       phone,
-      firstName: name,
-      role
+      name,
+      role,
+      altNumber: phone
     });
-    await authRepo.updateUserOtp(user.id, { otp, otpExpiry });
+    await authRepo.updateUserOtp(user.id, { 
+      otp, 
+      otpExpiry 
+    });
   }
   logger.otp(phone, otp);
   const response = { phone };
-  if (config.isDev)
+
+  if (config.isDev){
     response.otp = otp;
+  }
   return response;
 }
 
@@ -47,8 +54,6 @@ async function verifyOtp({ phone, otp, role }) {
       verifiedUser = await tx.user.update({
         where: { id: user.id },
         data: {
-          otp: null,
-          otpExpiry: null,
           isVerified: true,
           role
         }
@@ -84,7 +89,7 @@ async function verifyOtp({ phone, otp, role }) {
     user: {
       id: verifiedUser.id,
       phone: verifiedUser.phone,
-      firstName: verifiedUser.firstName,
+      name: verifiedUser.name,
       role
     }
   };

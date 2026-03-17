@@ -129,7 +129,7 @@ enum DocumentType {
 model User {
   id         Int       @id @default(autoincrement())
   phone      String    @unique
-  alt_number String?
+  altNumber String?
   name       String
   dateOfBirth       DateTime?
   profilePhotoUrl   String?
@@ -138,7 +138,7 @@ model User {
   warningCount Int     @default(0)
   isActive   Boolean?   
 
-    // Verification
+  // Verification
   isVerified   Boolean      @default(false)
   verifiedAt   DateTime?
   verifiedBy   Int?         // admin userId who verified
@@ -235,6 +235,11 @@ model Farmer {
   //Basic info 
   gstNumber         String?
   aadhaarNumber     String?
+
+  // ── Financial info ─────────────────────────────────────────
+  bankAccountNumber String?
+  bankIfscCode      String?
+  upiId             String?
 
   // Status
   isProfileComplete Boolean   @default(false)
@@ -416,7 +421,7 @@ model Plot {
   addressId       Int?
   address         Address?        @relation(fields: [addressId], references: [id])
 
-    // Land Record (Bihar Bhulekh API)
+  // Land Record (Bihar Bhulekh API)
   landRecordNumber  String?
   landRecordFetched Boolean   @default(false)
   landRecordData    Json?     // raw API response

@@ -11,7 +11,8 @@ async function createUser(data) {
     data: {
       phone: data.phone,
       name: data.name || null,
-      role: data.role
+      role: data.role,
+      altNumber: data.altNumber || data.phone
     }
   });
 }
@@ -22,7 +23,8 @@ async function updateUserOtp(userId, data) {
     data: {
       otp: data.otp,
       otpExpiry: data.otpExpiry,
-      ...(data.firstName ? { firstName: data.firstName } : {})
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.altNumber ? { altNumber: data.altNumber } : {})
     }
   });
 }

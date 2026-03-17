@@ -1,7 +1,6 @@
 const { body } = require("express-validator");
 
 exports.registerFarmerValidation = [
-    body("fullName").notEmpty().withMessage("Full name is required"),
 
     body("dateOfBirth")
         .optional()

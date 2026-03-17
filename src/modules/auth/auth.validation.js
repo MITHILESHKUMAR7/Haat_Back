@@ -15,7 +15,8 @@ const sendOtpValidation = [
         .withMessage("Role must be farmer or buyer"),
 
     body("name")
-        .optional()
+        .notEmpty()
+        .withMessage("Name is required")
         .isString()
         .withMessage("Name must be a string")
         .trim()
