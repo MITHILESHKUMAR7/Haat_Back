@@ -12,7 +12,7 @@ async function createUser(data) {
       phone: data.phone,
       name: data.name || null,
       role: data.role,
-      altNumber: data.altNumber || data.phone
+      // altNumber: data.altNumber || data.phone
     }
   });
 }

@@ -2,8 +2,6 @@ const { validationResult } = require("express-validator");
 const authService = require("./auth.service");
 const { OK, BAD_REQUEST, NOT_FOUND, SERVER_ERROR } = require("../../utils/httpsResponse");
 const logger = require("../../common/logger");
-
-
 async function sendOtp(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -16,9 +14,7 @@ async function sendOtp(req, res) {
       }))
     );
   }
-
   const { phone, role, name } = req.body;
-
   try {
     const data = await authService.sendOtp({ phone, role, name });
     return OK(res, data, "OTP sent successfully");

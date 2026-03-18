@@ -1,52 +1,71 @@
 // src/modules/buyer/routes.js
-// Buyer routes — all protected with JWT
+// All buyer routes — protected with JWT
 
 const { Router } = require('express');
-const { body } = require('express-validator');
 const { authenticateJWT } = require('../../common/middleware');
 const controller = require('./controller');
+const {
+  registerBuyerValidation,
+  listOrdersValidation,
+  orderIdParamValidation,
+  createOrderValidation,
+  cancelOrderValidation,
+  createPaymentValidation,
+  createDisputeValidation,
+  createReviewValidation,
+} = require('./validation');
 
 const router = Router();
 
-// ── Validation rules ──────────────────────────────────────────────────────────
+// ── PROFILE ───────────────────────────────────────────────────────────────────
+// POST   /buyer/register        → create or update buyer profile
+// GET    /buyer/profile         → get my buyer profile
 
-const registerBuyerValidation = [
-  body('businessName').optional().isString().trim().withMessage('Business name must be a string'),
-  body('gstNumber')
-    .optional()
-    .matches(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/)
-    .withMessage('Invalid GST number format'),
-  body('panNumber')
-    .optional()
-    .matches(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)
-    .withMessage('Invalid PAN number format'),
-  body('addressLine1').optional().isString().trim(),
-  body('addressLine2').optional().isString().trim(),
-  body('city').optional().isString().trim(),
-  body('state').optional().isString().trim(),
-  body('pincode')
-    .optional()
-    .isString()
-    .matches(/^\d{6}$/)
-    .withMessage('Pincode must be 6 digits'),
-  body('bankAccountNumber').optional().isString().trim(),
-  body('upiId').optional().isString().trim(),
-];
-
-// ── Routes ────────────────────────────────────────────────────────────────────
-
-/**
- * @route  POST /buyer/register
- * @desc   Create or update buyer profile
- * @access Protected (JWT)
- */
 router.post('/register', authenticateJWT, registerBuyerValidation, controller.registerBuyer);
-
-/**
- * @route  GET /buyer/profile
- * @desc   Get buyer profile
- * @access Protected (JWT)
- */
 router.get('/profile', authenticateJWT, controller.getBuyerProfile);
+
+// ── CROPS (browse) ────────────────────────────────────────────────────────────
+// GET    /buyer/crops                       → list available crops (with filters)
+// GET    /buyer/crops/:cropDetailId         → single crop detail
+
+router.get('/crops', authenticateJWT, controller.browseCrops);
+router.get('/crops/:cropDetailId', authenticateJWT, controller.getCropDetail);
+
+// ── ORDERS ────────────────────────────────────────────────────────────────────
+// GET    /buyer/orders                      → list my orders (paginated, filterable)
+// POST   /buyer/orders                      → place a new order
+// GET    /buyer/orders/:orderId             → single order detail
+// PATCH  /buyer/orders/:orderId/cancel      → cancel an order
+
+router.get('/orders', authenticateJWT, listOrdersValidation, controller.getMyOrders);
+router.post('/orders', authenticateJWT, createOrderValidation, controller.placeOrder);
+router.get('/orders/:orderId', authenticateJWT, orderIdParamValidation, controller.getOrderById);
+router.patch('/orders/:orderId/cancel', authenticateJWT, cancelOrderValidation, controller.cancelOrder);
+
+// ── PAYMENTS ──────────────────────────────────────────────────────────────────
+// GET    /buyer/orders/:orderId/payments    → list payments for an order
+// POST   /buyer/orders/:orderId/payments    → record a new payment
+
+router.get('/orders/:orderId/payments', authenticateJWT, orderIdParamValidation, controller.getOrderPayments);
+router.post('/orders/:orderId/payments', authenticateJWT, createPaymentValidation, controller.makePayment);
+
+// ── DISPUTES ──────────────────────────────────────────────────────────────────
+// GET    /buyer/disputes                    → list my disputes
+// POST   /buyer/orders/:orderId/dispute     → raise a dispute for an order
+
+router.get('/disputes', authenticateJWT, controller.getMyDisputes);
+router.post('/orders/:orderId/dispute', authenticateJWT, createDisputeValidation, controller.raiseDispute);
+
+// ── REVIEWS ───────────────────────────────────────────────────────────────────
+// POST   /buyer/orders/:orderId/review      → review the farmer for a completed order
+
+router.post('/orders/:orderId/review', authenticateJWT, createReviewValidation, controller.reviewFarmer);
+
+// ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+// GET    /buyer/notifications               → list notifications (paginated)
+// PATCH  /buyer/notifications/read         → mark one or all as read
+
+router.get('/notifications', authenticateJWT, controller.getNotifications);
+router.patch('/notifications/read', authenticateJWT, controller.markNotificationsRead);
 
 module.exports = router;

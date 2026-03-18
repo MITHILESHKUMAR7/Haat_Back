@@ -1,98 +1,49 @@
-/*
-  Warnings:
+-- CreateEnum
+CREATE TYPE "Role" AS ENUM ('farmer', 'buyer', 'trader', 'logistic', 'field_officer', 'admin', 'super_admin');
 
-  - You are about to drop the `Address` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `Buyer` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `Collection` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `CropDetail` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `Farmer` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `Plot` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `User` table. If the table is not empty, all the data it contains will be lost.
+-- CreateEnum
+CREATE TYPE "AddressType" AS ENUM ('HOME', 'FARM', 'WAREHOUSE', 'OFFICE', 'OTHER');
 
-*/
+-- CreateEnum
+CREATE TYPE "Season" AS ENUM ('KHARIF', 'RABI', 'ZAID', 'PERENNIAL');
+
+-- CreateEnum
+CREATE TYPE "CropStatus" AS ENUM ('UPCOMING', 'GROWING', 'READY', 'AVAILABLE', 'RESERVED', 'SOLD');
+
+-- CreateEnum
+CREATE TYPE "OwnershipType" AS ENUM ('OWNED', 'LEASED', 'RENTED', 'SHARED');
+
+-- CreateEnum
+CREATE TYPE "IrrigationType" AS ENUM ('RAINFED', 'CANAL', 'TUBE_WELL', 'DRIP', 'SPRINKLER', 'POND');
+
+-- CreateEnum
+CREATE TYPE "SoilType" AS ENUM ('ALLUVIAL', 'BLACK', 'RED', 'LATERITE', 'DESERT', 'MOUNTAIN', 'OTHER');
+
+-- CreateEnum
+CREATE TYPE "CollectionStatus" AS ENUM ('PROMISED', 'PENDING', 'RECEIVED', 'PARTIAL', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "Unit" AS ENUM ('KG', 'QUINTAL', 'TON', 'GRAM', 'LITRE', 'PIECE', 'DOZEN', 'BAG');
+
 -- CreateEnum
 CREATE TYPE "KycStatus" AS ENUM ('PENDING', 'SUBMITTED', 'VERIFIED', 'REJECTED');
 
 -- CreateEnum
 CREATE TYPE "DocumentType" AS ENUM ('AADHAAR_FRONT', 'AADHAAR_BACK', 'VOTER_ID_FRONT', 'VOTER_ID_BACK', 'LAND_RECORD', 'BANK_PASSBOOK', 'PROFILE_PHOTO', 'FARM_PHOTO', 'QR_CODE', 'GST_CERTIFICATE', 'PAN_CARD', 'BUSINESS_LICENSE', 'TRADE_LICENSE', 'CANCELLED_CHEQUE', 'SHOP_PHOTO', 'OTHER');
 
--- AlterEnum
--- This migration adds more than one value to an enum.
--- With PostgreSQL versions 11 and earlier, this is not possible
--- in a single migration. This can be worked around by creating
--- multiple migrations, each migration adding only one value to
--- the enum.
-
-
-ALTER TYPE "Role" ADD VALUE 'trader';
-ALTER TYPE "Role" ADD VALUE 'logistic';
-ALTER TYPE "Role" ADD VALUE 'field_officer';
-ALTER TYPE "Role" ADD VALUE 'admin';
-ALTER TYPE "Role" ADD VALUE 'super_admin';
-
--- DropForeignKey
-ALTER TABLE "Address" DROP CONSTRAINT "Address_userId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Buyer" DROP CONSTRAINT "Buyer_userId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Collection" DROP CONSTRAINT "Collection_buyerId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Collection" DROP CONSTRAINT "Collection_cropDetailId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Collection" DROP CONSTRAINT "Collection_farmerId_fkey";
-
--- DropForeignKey
-ALTER TABLE "CropDetail" DROP CONSTRAINT "CropDetail_farmerId_fkey";
-
--- DropForeignKey
-ALTER TABLE "CropDetail" DROP CONSTRAINT "CropDetail_plotId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Farmer" DROP CONSTRAINT "Farmer_userId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Plot" DROP CONSTRAINT "Plot_addressId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Plot" DROP CONSTRAINT "Plot_farmerId_fkey";
-
--- DropTable
-DROP TABLE "Address";
-
--- DropTable
-DROP TABLE "Buyer";
-
--- DropTable
-DROP TABLE "Collection";
-
--- DropTable
-DROP TABLE "CropDetail";
-
--- DropTable
-DROP TABLE "Farmer";
-
--- DropTable
-DROP TABLE "Plot";
-
--- DropTable
-DROP TABLE "User";
-
 -- CreateTable
 CREATE TABLE "users" (
     "id" SERIAL NOT NULL,
     "phone" TEXT NOT NULL,
-    "alt_number" TEXT,
+    "altNumber" TEXT,
     "name" TEXT NOT NULL,
     "dateOfBirth" TIMESTAMP(3),
     "profilePhotoUrl" TEXT,
     "email" TEXT,
     "isBanned" BOOLEAN NOT NULL DEFAULT false,
     "warningCount" INTEGER NOT NULL DEFAULT 0,
-    "isActive" BOOLEAN,
+    "isActive" BOOLEAN DEFAULT true,
+    "isDelete" BOOLEAN NOT NULL DEFAULT false,
     "isVerified" BOOLEAN NOT NULL DEFAULT false,
     "verifiedAt" TIMESTAMP(3),
     "verifiedBy" INTEGER,
@@ -154,8 +105,6 @@ CREATE TABLE "farmers" (
     "userId" INTEGER NOT NULL,
     "gstNumber" TEXT,
     "aadhaarNumber" TEXT,
-    "dateOfBirth" TIMESTAMP(3),
-    "profilePhotoUrl" TEXT,
     "bankAccountNumber" TEXT,
     "bankIfscCode" TEXT,
     "upiId" TEXT,
@@ -199,6 +148,7 @@ CREATE TABLE "buyers" (
     "licenseNumber" TEXT,
     "gstNumber" TEXT,
     "aadhaarNumber" TEXT,
+    "panNumber" TEXT,
     "isProfileComplete" BOOLEAN NOT NULL DEFAULT false,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "isBanned" BOOLEAN NOT NULL DEFAULT false,

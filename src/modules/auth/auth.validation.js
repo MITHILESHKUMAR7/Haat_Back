@@ -11,7 +11,7 @@ const sendOtpValidation = [
     body("role")
         .notEmpty()
         .withMessage("Role is required")
-        .isIn(["farmer", "buyer"])
+        .isIn(["FARMER", "BUYER"])
         .withMessage("Role must be farmer or buyer"),
 
     body("name")
@@ -20,7 +20,6 @@ const sendOtpValidation = [
         .isString()
         .withMessage("Name must be a string")
         .trim()
-
 ];
 
 
@@ -43,7 +42,7 @@ const verifyOtpValidation = [
     body("role")
         .notEmpty()
         .withMessage("Role is required")
-        .isIn(["farmer", "buyer"])
+        .isIn(["FARMER", "BUYER"])
         .withMessage("Role must be farmer or buyer")
 
 ];

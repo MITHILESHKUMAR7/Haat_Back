@@ -1,6 +1,3 @@
-// prisma/schema.prisma
-// HaatSe Marketplace — Complete Schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,18 +7,77 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ═══════════════════════════════════════════════════════════════
-// ENUMS
-// ═══════════════════════════════════════════════════════════════
+//////////////////// ENUMS ////////////////////
 
 enum Role {
-  farmer
-  buyer
-  trader
-  logistic
-  field_officer
-  admin
-  super_admin
+  FARMER
+  BUYER
+  TRADER
+  LOGISTIC
+  FIELD_OFFICER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BANNED
+  DELETED
+}
+
+enum BuyerType {
+  RETAILER
+  WHOLESALER
+  EXPORTER
+  PROCESSOR
+}
+
+enum DeliveryType {
+  PICKUP
+  DELIVERY
+  BOTH
+}
+
+enum QualityGrade {
+  PREMIUM
+  A
+  B
+  C
+}
+
+enum VerificationLevel {
+  BASIC
+  KYC_SUBMITTED
+  KYC_VERIFIED
+  TRUSTED
+}
+
+enum OrderStatus {
+  CREATED
+  CONFIRMED
+  IN_PROGRESS
+  READY_FOR_PICKUP
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CREDIT
 }
 
 enum AddressType {
@@ -46,6 +102,7 @@ enum CropStatus {
   AVAILABLE
   RESERVED
   SOLD
+  EXPIRED
 }
 
 enum OwnershipType {
@@ -101,18 +158,15 @@ enum KycStatus {
 }
 
 enum DocumentType {
-  // Farmer documents
   AADHAAR_FRONT
   AADHAAR_BACK
   VOTER_ID_FRONT
   VOTER_ID_BACK
-  LAND_RECORD        // Bihar Bhulekh / Khatian
+  LAND_RECORD
   BANK_PASSBOOK
   PROFILE_PHOTO
-  FARM_PHOTO         // geotag photo of farm
-  QR_CODE            // digital QR identity
-
-  // Buyer / Supplier documents
+  FARM_PHOTO
+  QR_CODE
   GST_CERTIFICATE
   PAN_CARD
   BUSINESS_LICENSE
@@ -122,428 +176,615 @@ enum DocumentType {
   OTHER
 }
 
-// ═══════════════════════════════════════════════════════════════
-// USER
-// ═══════════════════════════════════════════════════════════════
+enum NotificationType {
+  ORDER_CREATED
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+  ORDER_COMPLETED
+  PAYMENT_RECEIVED
+  PAYMENT_FAILED
+  SHIPMENT_DISPATCHED
+  SHIPMENT_DELIVERED
+  KYC_APPROVED
+  KYC_REJECTED
+  PRICE_ALERT
+  GENERAL
+}
+
+enum ShipmentStatus {
+  PENDING
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  RETURNED
+}
+
+enum ReviewTargetType {
+  FARMER
+  BUYER
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  CLOSED
+}
+
+enum DisputeReason {
+  QUALITY_ISSUE
+  QUANTITY_MISMATCH
+  PAYMENT_DISPUTE
+  DELIVERY_ISSUE
+  FRAUD
+  OTHER
+}
+
+//////////////////// USER ////////////////////
 
 model User {
-  id         Int       @id @default(autoincrement())
-  phone      String    @unique
+  id        Int     @id @default(autoincrement())
+  phone     String  @unique
   altNumber String?
-  name       String
-  dateOfBirth       DateTime?
-  profilePhotoUrl   String?
-  email      String?   @unique
-  isBanned   Boolean   @default(false)
-  warningCount Int     @default(0)
-  isActive   Boolean?   
+  name      String
+  email     String? @unique
 
-  // Verification
-  isVerified   Boolean      @default(false)
-  verifiedAt   DateTime?
-  verifiedBy   Int?         // admin userId who verified
-  remarks      String?      // rejection reason / notes
+  status        UserStatus @default(ACTIVE)
+  internalNotes String?
+  lastLoginAt   DateTime?
 
-  role       Role?
-  otp        String?
-  otpExpiry  DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  dateOfBirth     DateTime?
+  profilePhotoUrl String?
 
-  farmer       Farmer?
-  buyer        Buyer?
-  addresses    Address[]
-  bankDetails BankDetail[]
+  warningCount Int @default(0)
 
+  isVerified Boolean   @default(false)
+  verifiedAt DateTime?
+  verifiedBy Int?
+  remarks    String?
+
+  role      Role?
+  otp       String?
+  otpExpiry DateTime?
+
+  fcmToken      String? // Firebase push notification token
+  preferredLang String? @default("hi") // hi, en, etc.(user ko kon se language me bhjna chahte ho)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  farmer        Farmer?
+  buyer         Buyer?
+  addresses     Address[]
+  bankDetails   BankDetail[]
+  kycDocuments  KycDocument[]
+  notifications Notification[]
+  reviewsGiven  Review[]       @relation("ReviewGiver")
+
+  @@index([phone])
+  @@index([role])
+  @@index([status])
   @@map("users")
 }
 
-// ═══════════════════════════════════════════════════════════════
-// Bank Detail
-// ═══════════════════════════════════════════════════════════════
+//////////////////// BANK ////////////////////
 
 model BankDetail {
-  id                 Int      @id @default(autoincrement())
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  userId             Int
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  // Bank Info
-  bankAccountNumber  String
-  bankIfscCode       String
-  bankName           String?
-  accountHolderName  String?
-  upiId              String?
-
-  // Document (Passbook / cheque)
-  bankPassbookUrl    String?
-  bankPassbookType   DocumentType?   // BANK_PASSBOOK / CANCELLED_CHEQUE
-
-  // Flags
-  isPrimary          Boolean  @default(false)
-  isVerified         Boolean  @default(false)
-
-  // Audit
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  @@index([userId])
-  @@map("bank_details")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// ADDRESS — reusable polymorphic address table
-// ═══════════════════════════════════════════════════════════════
-
-model Address {
-  id           Int         @id @default(autoincrement())
-  userId       Int
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  addressType  AddressType @default(HOME)
-  isPrimary    Boolean     @default(false)
-
-  addressLine1 String?
-  addressLine2 String?
-  landmark     String?
-  village      String?
-  tehsil       String?
-  district     String?
-  state        String?
-  pincode      String?
-  country      String?     @default("India")
-  latitude     Float?
-  longitude    Float?
-
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-
-  plots        Plot[]
-
-  @@map("addresses")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// FARMER
-// ═══════════════════════════════════════════════════════════════
-
-model Farmer {
-  id                Int       @id @default(autoincrement())
-  userId            Int       @unique
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  //Basic info 
-  gstNumber         String?
-  aadhaarNumber     String?
-
-  // ── Financial info ─────────────────────────────────────────
-  bankAccountNumber String?
-  bankIfscCode      String?
+  bankAccountNumber String
+  bankIfscCode      String
+  bankName          String
+  accountHolderName String
   upiId             String?
 
-  // Status
-  isProfileComplete Boolean   @default(false)
-  suspendedUntil    DateTime?
-  defaultCount      Int       @default(0)
+  bankPassbookUrl  String?
+  bankPassbookType DocumentType?
 
-  // Field Officer assignment (optional)
-  fieldOfficerId    Int?
+  isPrimary  Boolean   @default(false)
+  isVerified Boolean   @default(false)
+  verifiedAt DateTime?
 
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  // Relations
-  crops             CropDetail[]
-  plots             Plot[]
-  collections       Collection[]
-  documents         FarmerDocument[]
-
-  @@map("farmers")
+  @@index([userId])
+  @@index([isPrimary])
 }
 
-// ═══════════════════════════════════════════════════════════════
-// FARMER DOCUMENTS — alag table for all farmer docs
-// ═══════════════════════════════════════════════════════════════
+//////////////////// ADDRESS ////////////////////
 
-model FarmerDocument {
-  id           Int          @id @default(autoincrement())
-  farmerId     Int
-  farmer       Farmer       @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+model Address {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-
-  documentType DocumentType?
-  documentUrl  String?       // S3 / Cloudinary URL
-  documentNumber String?    @unique // e.g. Aadhaar number, Voter ID number
-
-  // Verification
-  isVerified   Boolean      @default(false)
-  verifiedAt   DateTime?
-  verifiedBy   Int?         // admin userId who verified
-  remarks      String?      // rejection reason / notes
-
-  // Metadata
-  fileName     String?
-  fileSize     Int?         // bytes
-  mimeType     String?      // image/jpeg, application/pdf
-
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-
-  @@index([farmerId])
-  @@index([documentType])
-  @@map("farmer_documents")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// BUYER
-// ═══════════════════════════════════════════════════════════════
-
-model Buyer {
-  id                Int       @id @default(autoincrement())
-  userId            Int       @unique
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-
-  // Contact Person
-  contactPersonName  String?
-  contactPersonPhone String?
-
-     // Business Info
-  businessName      String?
-  licenseNumber     String?
-  gstNumber         String?
-  aadhaarNumber     String?
-
-  // Status
-  isProfileComplete Boolean   @default(false)
-  isActive          Boolean   @default(true)
-  isBanned          Boolean   @default(false)
-  rating            Float     @default(0)
-
-
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  // Relations
-  collections       Collection[]
-  documents         BuyerDocument[]
-  productCategories BuyerCategory[]
-  deliveryLocations BuyerDeliveryLocation[]
-
-  @@map("buyers")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// BUYER DOCUMENTS — alag table for all buyer docs
-// ═══════════════════════════════════════════════════════════════
-
-model BuyerDocument {
-  id             Int          @id @default(autoincrement())
-  buyerId        Int
-  buyer          Buyer        @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-
-  documentType   DocumentType?
-  documentUrl    String?       // S3 / Cloudinary URL
-  documentNumber String?      // e.g. GST number, PAN number
-
-  // Verification
-  isVerified     Boolean      @default(false)
-  verifiedAt     DateTime?
-  verifiedBy     Int?         // admin userId
-  remarks        String?
-
-  // Metadata
-  fileName       String?
-  fileSize       Int?
-  mimeType       String?
-
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([buyerId])
-  @@index([documentType])
-  @@map("buyer_documents")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// BUYER PRODUCT CATEGORIES
-// ═══════════════════════════════════════════════════════════════
-
-model BuyerCategory {
-  id           Int      @id @default(autoincrement())
-  buyerId      Int
-  buyer        Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-
-  categoryName String   // Seeds / Fertilizers / Equipment
-  subCategory  String?  // Hybrid Seeds, NPK Fertilizer etc.
-
-  createdAt    DateTime @default(now())
-
-  @@index([buyerId])
-  @@map("buyer_categories")
-}
-
-// ═══════════════════════════════════════════════════════════════
-// BUYER DELIVERY LOCATIONS
-// ═══════════════════════════════════════════════════════════════
-
-model BuyerDeliveryLocation {
-  id           Int      @id @default(autoincrement())
-  buyerId      Int
-  buyer        Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  addressType AddressType @default(HOME)
+  isPrimary   Boolean     @default(false)
 
   addressLine1 String?
   addressLine2 String?
-  city         String?
+  village      String?
+  taluka       String?
   district     String?
   state        String?
   pincode      String?
-  latitude     Float?
-  longitude    Float?
-  isDefault    Boolean  @default(false)
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  latitude  Float?
+  longitude Float?
 
-  @@index([buyerId])
-  @@map("buyer_delivery_locations")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ordersShippedTo Order[] @relation("DeliveryAddress")
+
+  @@index([userId])
+  @@index([district, state])
+  @@index([pincode])
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PLOT — farmer ka khet
-// ═══════════════════════════════════════════════════════════════
+//////////////////// KYC DOCUMENT ////////////////////
 
-model Plot {
-  id              Int             @id @default(autoincrement())
-  farmerId        Int
-  farmer          Farmer          @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+model KycDocument {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  addressId       Int?
-  address         Address?        @relation(fields: [addressId], references: [id])
+  documentType DocumentType
+  fileUrl      String
+  status       KycStatus    @default(PENDING)
 
-  // Land Record (Bihar Bhulekh API)
-  landRecordNumber  String?
-  landRecordFetched Boolean   @default(false)
-  landRecordData    Json?     // raw API response
+  reviewedBy   Int?
+  reviewedAt   DateTime?
+  rejectReason String?
 
-  plotName        String?
-  khasraNumber    String?
-  surveyNumber    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  areaBigha       Float?
-  areaAcres       Float?
-  areaHectares    Float?
+  @@index([userId])
+  @@index([status])
+}
 
-  village         String?
-  district        String?
-  state           String?
-  latitude        Float?
-  longitude       Float?
+//////////////////// FARMER ////////////////////
 
-  soilType        SoilType?
-  irrigationType  IrrigationType?
-  ownershipType   OwnershipType   @default(OWNED)
+model Farmer {
+  id     Int  @id @default(autoincrement())
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  isActive        Boolean         @default(true)
-  notes           String?
+  gstNumber     String?
+  aadhaarNumber String?
 
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  experienceYears Int?
+  primaryCrops    String[] // Main crops this farmer grows
 
-  crops           CropDetail[]
+  isProfileComplete Boolean @default(false)
+
+  totalEarnings Decimal  @default(0) @db.Decimal(14, 2)
+  totalOrders   Int      @default(0)
+  rating        Decimal? @db.Decimal(3, 2) // avg rating out of 5.00
+  ratingCount   Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  crops            CropDetail[]
+  collections      Collection[]
+  farms            FarmDetail[]
+  orders           Order[]                  @relation("FarmerOrders")
+  shipments        Shipment[]               @relation("FarmerShipments")
+  reviews          Review[]                 @relation("FarmerReviews")
+  fieldAssignments FieldOfficerAssignment[]
+
+  @@index([rating])
+}
+
+//////////////////// FARM DETAIL ////////////////////
+
+model FarmDetail {
+  id       Int    @id @default(autoincrement())
+  farmerId Int
+  farmer   Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  farmName  String?
+  areaAcres Decimal? @db.Decimal(8, 2)
+
+  ownershipType  OwnershipType  @default(OWNED)
+  irrigationType IrrigationType @default(RAINFED)
+  soilType       SoilType?
+
+  state    String?
+  district String?
+  village  String?
+  pincode  String?
+
+  latitude  Float?
+  longitude Float?
+
+  isVerified Boolean   @default(false)
+  verifiedAt DateTime?
+  verifiedBy Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  crops CropDetail[]
 
   @@index([farmerId])
-  @@map("plots")
+  @@index([district, state])
 }
 
-// ═══════════════════════════════════════════════════════════════
-// CROP DETAIL
-// ═══════════════════════════════════════════════════════════════
+//////////////////// BUYER ////////////////////
+
+model Buyer {
+  id     Int  @id @default(autoincrement())
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  contactPersonName  String?
+  contactPersonPhone String?
+  contactPersonEmail String?
+
+  businessName String?
+  buyerType    BuyerType?
+
+  gstNumber String?
+  panNumber String?
+
+  verificationLevel VerificationLevel @default(BASIC)
+
+  preferredCrops  String[]
+  preferredStates String[]
+
+  deliveryType    DeliveryType @default(DELIVERY)
+  pickupAvailable Boolean      @default(false)
+  creditLimit     Decimal?     @db.Decimal(12, 2)
+  creditUsed      Decimal      @default(0) @db.Decimal(12, 2)
+
+  totalOrders Int      @default(0)
+  totalSpent  Decimal  @default(0) @db.Decimal(14, 2)
+  rating      Decimal? @db.Decimal(3, 2)
+  ratingCount Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders      Order[]
+  collections Collection[]
+  reviews     Review[]     @relation("BuyerReviews")
+
+  @@index([verificationLevel])
+  @@index([rating])
+}
+
+//////////////////// CROP ////////////////////
 
 model CropDetail {
-  id                Int         @id @default(autoincrement())
-  farmerId          Int
-  farmer            Farmer      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  id       Int         @id @default(autoincrement())
+  farmerId Int
+  farmer   Farmer      @relation(fields: [farmerId], references: [id])
+  farmId   Int?
+  farm     FarmDetail? @relation(fields: [farmId], references: [id])
 
-  plotId            Int?
-  plot              Plot?       @relation(fields: [plotId], references: [id])
+  cropName    String
+  cropVariety String?
 
-  cropName          String
-  variety           String?
-  season            Season?
+  season              Season?
+  sowingDate          DateTime?
+  expectedHarvestDate DateTime?
 
-  totalHarvest      Decimal?    @db.Decimal(10, 2)
-  availableQuantity Decimal?    @db.Decimal(10, 2)
-  unit              Unit        @default(QUINTAL)
+  qualityGrade     QualityGrade?
+  organicCertified Boolean       @default(false)
 
-  pricePerUnit      Decimal?    @db.Decimal(10, 2)
-  minimumPrice      Decimal?    @db.Decimal(10, 2)
-  currency          String      @default("INR")
+  availableQuantity Decimal? @db.Decimal(10, 2)
+  unit              Unit     @default(QUINTAL)
+  pricePerUnit      Decimal? @db.Decimal(10, 2)
+  minimumOrderQty   Decimal? @db.Decimal(10, 2)
 
-  sowingDate        DateTime?
-  harvestDate       DateTime?
-  listedAt          DateTime?
+  status CropStatus @default(AVAILABLE)
 
-  status            CropStatus  @default(UPCOMING)
-  imageUrls         Json?       @default("[]")
-  notes             String?
-  isActive          Boolean     @default(true)
+  images      String[] // array of image URLs
+  description String?
 
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  collections       Collection[]
+  priceHistory PriceHistory[]
+  orders       Order[]        @relation("CropOrders")
 
   @@index([farmerId])
+  @@index([cropName])
   @@index([status])
-  @@map("crop_details")
+  @@index([qualityGrade])
 }
 
-// ═══════════════════════════════════════════════════════════════
-// COLLECTION — dealings with farmers
-// ═══════════════════════════════════════════════════════════════
+//////////////////// PRICE HISTORY ////////////////////
 
-model Collection {
-  id                  Int              @id @default(autoincrement())
+model PriceHistory {
+  id           Int        @id @default(autoincrement())
+  cropDetailId Int
+  cropDetail   CropDetail @relation(fields: [cropDetailId], references: [id], onDelete: Cascade)
 
-  farmerId            Int
-  farmer              Farmer           @relation(fields: [farmerId], references: [id])
+  pricePerUnit Decimal  @db.Decimal(10, 2)
+  unit         Unit     @default(QUINTAL)
+  recordedAt   DateTime @default(now())
 
-  buyerId             Int?
-  buyer               Buyer?           @relation(fields: [buyerId], references: [id])
+  source String? // "manual", "mandi_feed", etc.
 
-  cropDetailId        Int?
-  cropDetail          CropDetail?      @relation(fields: [cropDetailId], references: [id])
-  cropName            String
+  @@index([cropDetailId])
+  @@index([recordedAt])
+}
 
-  promisedQuantity    Decimal          @db.Decimal(10, 2)
-  pendingQuantity     Decimal          @db.Decimal(10, 2) @default(0)
-  receivedQuantity    Decimal          @db.Decimal(10, 2) @default(0)
-  unit                Unit             @default(QUINTAL)
+//////////////////// ORDER ////////////////////
 
-  agreedPricePerUnit  Decimal?         @db.Decimal(10, 2)
-  totalValue          Decimal?         @db.Decimal(12, 2)
-  paidAmount          Decimal          @db.Decimal(12, 2) @default(0)
-  currency            String           @default("INR")
+model Order {
+  id Int @id @default(autoincrement())
 
-  status              CollectionStatus @default(PROMISED)
+  farmerId     Int
+  buyerId      Int
+  cropDetailId Int?
 
-  promisedDate        DateTime?
-  scheduledDate       DateTime?
-  receivedDate        DateTime?
-  dueDate             DateTime?
+  farmer     Farmer      @relation("FarmerOrders", fields: [farmerId], references: [id])
+  buyer      Buyer       @relation(fields: [buyerId], references: [id])
+  cropDetail CropDetail? @relation("CropOrders", fields: [cropDetailId], references: [id])
 
-  notes               String?
-  internalNotes       String?
+  cropName     String
+  quantity     Decimal @db.Decimal(10, 2)
+  unit         Unit    @default(QUINTAL)
+  pricePerUnit Decimal @db.Decimal(10, 2)
+  totalAmount  Decimal @db.Decimal(12, 2)
 
-  createdBy           Int?
-  updatedBy           Int?
+  deliveryType      DeliveryType @default(DELIVERY)
+  deliveryAddressId Int?
+  deliveryAddress   Address?     @relation("DeliveryAddress", fields: [deliveryAddressId], references: [id])
 
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  status OrderStatus @default(CREATED)
+
+  notes              String?
+  cancellationReason String?
+  cancelledBy        Int? // userId who cancelled
+  cancelledAt        DateTime?
+
+  expectedDeliveryAt DateTime?
+  completedAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments    Payment[]
+  shipments   Shipment[]
+  disputes    Dispute[]
+  reviews     Review[]
+  collections Collection[]
 
   @@index([farmerId])
   @@index([buyerId])
   @@index([status])
-  @@map("collections")
+  @@index([createdAt])
+}
+
+//////////////////// PAYMENT ////////////////////
+
+model Payment {
+  id Int @id @default(autoincrement())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  amount Decimal @db.Decimal(12, 2)
+
+  method PaymentMethod
+  status PaymentStatus @default(PENDING)
+
+  transactionId String?
+  gatewayRef    String? // payment gateway reference
+
+  paidAt        DateTime?
+  failureReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+  @@index([transactionId])
+}
+
+//////////////////// SHIPMENT ////////////////////
+
+model Shipment {
+  id Int @id @default(autoincrement())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id])
+
+  farmerId Int
+  farmer   Farmer @relation("FarmerShipments", fields: [farmerId], references: [id])
+
+  logisticPartnerId Int?
+  logisticPartner   LogisticPartner? @relation(fields: [logisticPartnerId], references: [id])
+
+  trackingNumber String? @unique
+  vehicleNumber  String?
+
+  status ShipmentStatus @default(PENDING)
+
+  dispatchedAt     DateTime?
+  estimatedArrival DateTime?
+  deliveredAt      DateTime?
+
+  proofOfDelivery String? // image URL
+  receiverName    String?
+  receiverPhone   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+  @@index([trackingNumber])
+}
+
+//////////////////// LOGISTIC PARTNER ////////////////////
+
+model LogisticPartner {
+  id Int @id @default(autoincrement())
+
+  name      String
+  phone     String  @unique
+  email     String?
+  gstNumber String?
+
+  serviceStates String[] // states they operate in
+  isActive      Boolean  @default(true)
+
+  rating      Decimal? @db.Decimal(3, 2)
+  ratingCount Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  shipments Shipment[]
+
+  @@index([isActive])
+}
+
+//////////////////// COLLECTION ////////////////////
+
+model Collection {
+  id Int @id @default(autoincrement())
+
+  farmerId Int
+  buyerId  Int?
+  orderId  Int?
+
+  farmer Farmer @relation(fields: [farmerId], references: [id])
+  buyer  Buyer? @relation(fields: [buyerId], references: [id])
+  order  Order? @relation(fields: [orderId], references: [id])
+
+  cropName String
+  unit     Unit   @default(QUINTAL)
+
+  promisedQuantity Decimal  @db.Decimal(10, 2)
+  receivedQuantity Decimal? @db.Decimal(10, 2)
+
+  promisedDate DateTime?
+  receivedDate DateTime?
+
+  status CollectionStatus @default(PROMISED)
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([farmerId])
+  @@index([buyerId])
+  @@index([status])
+}
+
+//////////////////// REVIEW ////////////////////
+
+model Review {
+  id Int @id @default(autoincrement())
+
+  giverId Int
+  giver   User @relation("ReviewGiver", fields: [giverId], references: [id])
+
+  targetType ReviewTargetType
+  farmerId   Int?
+  buyerId    Int?
+
+  farmer Farmer? @relation("FarmerReviews", fields: [farmerId], references: [id])
+  buyer  Buyer?  @relation("BuyerReviews", fields: [buyerId], references: [id])
+
+  orderId Int?
+  order   Order? @relation(fields: [orderId], references: [id])
+
+  rating  Int // 1-5
+  comment String?
+  images  String[] // optional photo proof
+
+  isVisible Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([farmerId])
+  @@index([buyerId])
+  @@index([rating])
+}
+
+//////////////////// DISPUTE ////////////////////
+
+model Dispute {
+  id Int @id @default(autoincrement())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id])
+
+  raisedBy    Int // userId
+  reason      DisputeReason
+  description String
+  evidence    String[] // image/video URLs
+
+  status DisputeStatus @default(OPEN)
+
+  resolvedBy Int? // admin userId
+  resolution String?
+  resolvedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+}
+
+//////////////////// NOTIFICATION ////////////////////
+
+model Notification {
+  id Int @id @default(autoincrement())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type  NotificationType
+  title String
+  body  String
+
+  metadata Json? // e.g. { orderId: 5, amount: 500 }
+
+  isRead Boolean   @default(false)
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+//////////////////// FIELD OFFICER ASSIGNMENT ////////////////////
+
+model FieldOfficerAssignment {
+  id Int @id @default(autoincrement())
+
+  fieldOfficerId Int // userId with role = field_officer
+  farmerId       Int
+  farmer         Farmer @relation(fields: [farmerId], references: [id])
+
+  assignedAt   DateTime  @default(now())
+  unassignedAt DateTime?
+  isActive     Boolean   @default(true)
+
+  notes String?
+
+  @@unique([fieldOfficerId, farmerId])
+  @@index([fieldOfficerId])
+  @@index([farmerId])
+  @@index([isActive])
 }
