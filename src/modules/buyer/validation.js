@@ -62,7 +62,7 @@ const orderIdParamValidation = [
 
 const createOrderValidation = [
   body('cropDetailId').optional().isInt({ min: 1 }).toInt(),
-  body('farmerId').isInt({ min: 1 }).toInt().withMessage('farmerId is required'),
+  // body('farmerId').isInt({ min: 1 }).toInt().withMessage('farmerId is required'),
   body('cropName').isString().trim().notEmpty().withMessage('cropName is required'),
   body('quantity').isDecimal({ decimal_digits: '0,2' }).withMessage('quantity must be a valid decimal'),
   body('unit')

@@ -18,16 +18,16 @@ const BUYER_FIELDS = [
 
 async function registerBuyer(userId, body) {
   const userFields = {};
-  const buyerFields = {}; 
-  for(const field of USER_FIELDS){
-    if(body[field]!==undefined){
-      userFields[field]=body[field];
+  const buyerFields = {};
+  for (const field of USER_FIELDS) {
+    if (body[field] !== undefined) {
+      userFields[field] = body[field];
     }
   }
 
-  for(const field of BUYER_FIELDS){
-    if(body[field]!==undefined){
-      buyerFields[field]=body[field];
+  for (const field of BUYER_FIELDS) {
+    if (body[field] !== undefined) {
+      buyerFields[field] = body[field];
     }
   }
 
@@ -172,7 +172,7 @@ async function reviewFarmer(userId, orderId, body) {
   const existing = await repo.findReviewByOrderAndGiver(orderId, userId);
   if (existing) throw new Error('REVIEW_ALREADY_SUBMITTED');
 
-  const review = await repo.createReview(orderId, userId, order.farmerId, body);
+  const review = await repo.createReview(orderId, userId, body);
   logger.info(`Review submitted: reviewId=${review.id} orderId=${orderId}`);
   return review;
 }

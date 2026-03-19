@@ -79,7 +79,7 @@ async function findOrderByIdAndBuyerId(orderId, buyerId) {
   return prisma.order.findFirst({
     where: { id: orderId, buyerId },
     include: {
-      farmer: { include: { user: { select: { id: true, name: true, phone: true } } } },
+      // farmer: { include: { user: { select: { id: true, name: true, phone: true } } } },
       cropDetail: { select: { id: true, cropName: true, qualityGrade: true, images: true, description: true } },
       deliveryAddress: true,
       payments: true,
@@ -102,7 +102,7 @@ async function createOrder(buyerId, data) {
   return prisma.order.create({
     data: {
       buyerId,
-      farmerId: data.farmerId,
+      // farmerId: data.farmerId,
       cropDetailId: data.cropDetailId || null,
       cropName: data.cropName,
       quantity: data.quantity,
@@ -116,7 +116,7 @@ async function createOrder(buyerId, data) {
       status: 'CREATED',
     },
     include: {
-      farmer: { include: { user: { select: { id: true, name: true, phone: true } } } },
+      // farmer: { include: { user: { select: { id: true, name: true, phone: true } } } },
       cropDetail: { select: { id: true, cropName: true, qualityGrade: true } },
     },
   });
@@ -247,7 +247,7 @@ async function createReview(orderId, giverId, farmerId, data) {
     data: {
       giverId,
       targetType: 'FARMER',
-      farmerId,
+      // farmerId,
       orderId,
       rating: data.rating,
       comment: data.comment || null,
@@ -256,7 +256,7 @@ async function createReview(orderId, giverId, farmerId, data) {
   });
 
   // Update farmer's aggregate rating
-  await _updateFarmerRating(farmerId);
+  // await _updateFarmerRating(farmerId);
 
   return review;
 }
