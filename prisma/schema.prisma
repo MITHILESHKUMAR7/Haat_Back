@@ -1,3 +1,22 @@
+// ============================================================
+//  FARMER MARKET — AGRITECH PLATFORM
+//  Prisma Schema
+//  Database: PostgreSQL
+//
+//  MODULES COVERED:
+//  1. User (Farmer, Admin, Delivery Boy)
+//  2. OTP & Auth Tokens
+//  3. Address (with lat/lng for Maps)
+//  4. Product (Seeds, Fertilizers, Pesticides, etc.)
+//  5. Cart & CartItem
+//  6. Order & OrderItem
+//  7. Delivery (Boy assignment, live location)
+//  8. Payment (COD + Razorpay)
+//  9. Notification (FCM push)
+// 10. Inventory Log (stock tracking history)
+// 11. Banner (home screen offers)
+// ============================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,784 +26,566 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-//////////////////// ENUMS ////////////////////
+// ============================================================
+// ENUMS
+// Yahan sab fixed values define karo
+// Isse typos nahi hongi aur DB mein consistent data rahega
+// ============================================================
 
+// User ka role kya hai — ek hi table mein teeno types
 enum Role {
-  FARMER
-  BUYER
-  TRADER
-  LOGISTIC
-  FIELD_OFFICER
-  ADMIN
-  SUPER_ADMIN
+  FARMER // App use karne wala farmer
+  ADMIN // Dashboard use karne wala admin
+  DELIVERY_BOY // Delivery karne wala
 }
 
-enum UserStatus {
-  ACTIVE
-  INACTIVE
-  BANNED
-  DELETED
+// Product categories — PDF ke according
+enum ProductCategory {
+  SEED // Hybrid, Organic, Certified Seeds
+  FERTILIZER // Urea, DAP, NPK, Organic
+  PESTICIDE // Insecticide, Fungicide, Herbicide, Bio
+  IRRIGATION // Drip kits, Sprinklers, Pipes
+  TOOL // Machinery, Hand tools
 }
 
-enum BuyerType {
-  RETAILER
-  WHOLESALER
-  EXPORTER
-  PROCESSOR
-}
-
-enum DeliveryType {
-  PICKUP
-  DELIVERY
-  BOTH
-}
-
-enum QualityGrade {
-  PREMIUM
-  A
-  B
-  C
-}
-
-enum VerificationLevel {
-  BASIC
-  KYC_SUBMITTED
-  KYC_VERIFIED
-  TRUSTED
-}
-
+// Order ka current status — is sequence mein badlega
 enum OrderStatus {
-  CREATED
-  CONFIRMED
-  IN_PROGRESS
-  READY_FOR_PICKUP
-  SHIPPED
-  DELIVERED
-  COMPLETED
-  CANCELLED
-  DISPUTED
+  PLACED // Farmer ne order kiya
+  CONFIRMED // Admin ne confirm kiya
+  PACKED // Warehouse mein pack ho gaya
+  OUT_FOR_DELIVERY // Delivery boy le gaya
+  DELIVERED // Farmer ke haath pahuncha
+  READY_FOR_PICKUP // Pickup orders ke liye — ready hai
+  PICKED_UP // Farmer ne pickup kar liya (OTP verify ke baad)
+  CANCELLED // Cancel ho gaya
 }
 
-enum PaymentStatus {
-  PENDING
-  PARTIAL
-  PAID
-  FAILED
-  REFUNDED
+// Delivery type — ghar pe aayega ya pickup center se lega
+enum OrderType {
+  DELIVERY // Home delivery
+  PICKUP // Farmer khud aayega pickup point pe
 }
 
+// Payment method
 enum PaymentMethod {
-  CASH
-  UPI
-  BANK_TRANSFER
-  CREDIT
+  COD // Cash on Delivery
+  RAZORPAY // Online payment via Razorpay
+  ESCROW // Escrow (future use)
 }
 
-enum AddressType {
-  HOME
-  FARM
-  WAREHOUSE
-  OFFICE
-  OTHER
+// Payment ki current state
+enum PaymentStatus {
+  PENDING // Abhi payment nahi hui
+  PAID // Payment complete
+  FAILED // Payment fail ho gayi
+  REFUNDED // Wapas kar di
 }
 
-enum Season {
-  KHARIF
-  RABI
-  ZAID
-  PERENNIAL
-}
-
-enum CropStatus {
-  UPCOMING
-  GROWING
-  READY
-  AVAILABLE
-  RESERVED
-  SOLD
-  EXPIRED
-}
-
-enum OwnershipType {
-  OWNED
-  LEASED
-  RENTED
-  SHARED
-}
-
-enum IrrigationType {
-  RAINFED
-  CANAL
-  TUBE_WELL
-  DRIP
-  SPRINKLER
-  POND
-}
-
-enum SoilType {
-  ALLUVIAL
-  BLACK
-  RED
-  LATERITE
-  DESERT
-  MOUNTAIN
-  OTHER
-}
-
-enum CollectionStatus {
-  PROMISED
-  PENDING
-  RECEIVED
-  PARTIAL
-  CANCELLED
-}
-
-enum Unit {
-  KG
-  QUINTAL
-  TON
-  GRAM
-  LITRE
-  PIECE
-  DOZEN
-  BAG
-}
-
-enum KycStatus {
-  PENDING
-  SUBMITTED
-  VERIFIED
-  REJECTED
-}
-
-enum DocumentType {
-  AADHAAR_FRONT
-  AADHAAR_BACK
-  VOTER_ID_FRONT
-  VOTER_ID_BACK
-  LAND_RECORD
-  BANK_PASSBOOK
-  PROFILE_PHOTO
-  FARM_PHOTO
-  QR_CODE
-  GST_CERTIFICATE
-  PAN_CARD
-  BUSINESS_LICENSE
-  TRADE_LICENSE
-  CANCELLED_CHEQUE
-  SHOP_PHOTO
-  OTHER
-}
-
+// Notification ke types — frontend routing ke liye zaruri
 enum NotificationType {
-  ORDER_CREATED
-  ORDER_CONFIRMED
-  ORDER_CANCELLED
-  ORDER_COMPLETED
-  PAYMENT_RECEIVED
-  PAYMENT_FAILED
-  SHIPMENT_DISPATCHED
-  SHIPMENT_DELIVERED
-  KYC_APPROVED
-  KYC_REJECTED
-  PRICE_ALERT
-  GENERAL
+  ORDER_CONFIRMED // Order place hone pe
+  ORDER_PACKED // Pack ho gaya
+  OUT_FOR_DELIVERY // Rasta mein hai
+  DELIVERED // Pahunch gaya
+  PICKUP_READY // Pickup ke liye ready
+  PICKUP_OTP // OTP SMS notification
+  OFFER // Promotional notification
+  LOW_STOCK_ALERT // Admin ke liye — stock kam hua
+  GENERAL // Koi bhi general notification
 }
 
-enum ShipmentStatus {
-  PENDING
-  PICKED_UP
-  IN_TRANSIT
-  OUT_FOR_DELIVERY
-  DELIVERED
-  FAILED
-  RETURNED
+// Stock change ka reason — inventory log ke liye
+enum StockChangeReason {
+  ORDER_PLACED // Order aaya toh stock ghata
+  ORDER_CANCELLED // Order cancel toh stock wapas
+  MANUAL_UPDATE // Admin ne manually update kiya
+  RESTOCK // Nayi stock aayi
+  DAMAGE // Damaged items remove kiye
 }
 
-enum ReviewTargetType {
-  FARMER
-  BUYER
-}
-
-enum DisputeStatus {
-  OPEN
-  UNDER_REVIEW
-  RESOLVED
-  CLOSED
-}
-
-enum DisputeReason {
-  QUALITY_ISSUE
-  QUANTITY_MISMATCH
-  PAYMENT_DISPUTE
-  DELIVERY_ISSUE
-  FRAUD
-  OTHER
-}
-
-//////////////////// USER ////////////////////
-
+// ============================================================
+// MODEL: User
+// Farmers, Admins aur Delivery Boys — sab ek hi table mein
+// Role field se differentiate hoga
+// ============================================================
 model User {
-  id        Int     @id @default(autoincrement())
-  phone     String  @unique
-  altNumber String?
-  name      String
-  email     String? @unique
+  id    String  @id @default(cuid()) // Primary key — cuid() better than uuid for URLs
+  phone String  @unique // Login ka basis — sirf phone se login hoga
+  name  String? // OTP verify ke baad fill karega — isliye optional
+  email String? @unique // Optional — admin ke liye useful
+  role  Role    @default(FARMER) // Default farmer — new user farmer hi hoga
 
-  status        UserStatus @default(ACTIVE)
-  internalNotes String?
-  lastLoginAt   DateTime?
+  // Profile fields (farmers ke liye)
+  profileImage String? // Cloudinary/S3 URL
+  village      String? // Gaon ka naam
+  district     String? // Zila
+  state        String? // State (Bihar, UP, etc.)
 
-  dateOfBirth     DateTime?
-  profilePhotoUrl String?
+  // App-related fields
+  fcmToken String? // Firebase Cloud Messaging token
+  // Push notifications ke liye
+  // App open karne pe update hota hai
+  // Invalid hone pe null kar do
 
-  warningCount Int @default(0)
-
-  isVerified Boolean   @default(false)
-  verifiedAt DateTime?
-  verifiedBy Int?
-  remarks    String?
-
-  role      Role?
-  otp       String?
-  otpExpiry DateTime?
-
-  fcmToken      String? // Firebase push notification token
-  preferredLang String? @default("hi") // hi, en, etc.(user ko kon se language me bhjna chahte ho)
+  isDeleted  Boolean @default(false) // False = Not Deleted
+  isActive   Boolean @default(true) // False = banned user
+  isVerified Boolean @default(false) // KYC complete hua ki nahi
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  farmer        Farmer?
-  buyer         Buyer?
-  addresses     Address[]
-  bankDetails   BankDetail[]
-  kycDocuments  KycDocument[]
-  notifications Notification[]
-  reviewsGiven  Review[]       @relation("ReviewGiver")
+  // Relations
+  addresses      Address[] // User ke multiple addresses
+  cart           Cart? // Ek user ka ek cart (one-to-one)
+  orders         Order[] // User ke saare orders
+  notifications  Notification[] // User ki notifications
+  refreshTokens  RefreshToken[] // Multiple devices ke liye multiple tokens
+  deliveryOrders Order[]        @relation("DeliveryBoyOrders")
+  // Delivery boy ko assign orders
 
-  @@index([phone])
-  @@index([role])
-  @@index([status])
-  @@map("users")
+  @@index([phone]) // Phone se bahut queries aayenge — index lagao
+  @@index([role]) // Role se filter hoga (admin panel mein)
+  @@map("users") // DB table ka naam lowercase rakho
 }
 
-//////////////////// BANK ////////////////////
+// ============================================================
+// MODEL: OtpLog
+// OTP Redis mein store hogi (5 min TTL), lekin
+// Rate limiting ke liye DB mein bhi track karo
+// Isse pata chalega kitni baar OTP bheja gaya
+// ============================================================
+model OtpLog {
+  id        String   @id @default(cuid())
+  phone     String // Kis number pe bheja
+  otp       String
+  createdAt DateTime @default(now()) // Kab bheja
+  expiresAt DateTime // Kab expire hogi (createdAt + 5 min)
+  isUsed    Boolean  @default(false) // Verify hua ki nahi
 
-model BankDetail {
-  id     Int  @id @default(autoincrement())
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([phone, createdAt]) // Rate limit check ke liye (last 1 min mein kitne OTP)
+  @@map("otp_logs")
+}
 
-  bankAccountNumber String
-  bankIfscCode      String
-  bankName          String
-  accountHolderName String
-  upiId             String?
-
-  bankPassbookUrl  String?
-  bankPassbookType DocumentType?
-
-  isPrimary  Boolean   @default(false)
-  isVerified Boolean   @default(false)
-  verifiedAt DateTime?
-
+// ============================================================
+// MODEL: RefreshToken
+// JWT refresh tokens — multiple devices support
+// Logout pe specific token delete karo
+// ============================================================
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique // Actual JWT refresh token (hashed store karo)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId  String? // Device identify karne ke liye (optional)
+  expiresAt DateTime // 30 days baad expire
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 
   @@index([userId])
-  @@index([isPrimary])
+  @@map("refresh_tokens")
 }
 
-//////////////////// ADDRESS ////////////////////
-
+// ============================================================
+// MODEL: Address
+// Farmer ke delivery addresses
+// lat/lng zaroori hai — Google Maps + OLA Maps ke liye
+// ============================================================
 model Address {
-  id     Int  @id @default(autoincrement())
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  addressType AddressType @default(HOME)
-  isPrimary   Boolean     @default(false)
-
-  addressLine1 String?
-  addressLine2 String?
-  village      String?
-  taluka       String?
-  district     String?
-  state        String?
-  pincode      String?
-
-  latitude  Float?
-  longitude Float?
+  label       String // "Home", "Farm", "Office" — user ka naam
+  fullAddress String // Poora address text
+  landmark    String? // Near Kisan Bank, Opposite School
+  village     String? // Gaon
+  district    String? // Zila
+  state       String? // Rajya
+  pincode     String // 6-digit
+  isPrimary   Boolean @default(true) // current location ko primary manna hai, default me Checkout pe auto-select hoga
+  isDeleted   Boolean @default(false)
+  // Maps ke liye — Google Maps + OLA Maps dono use karenge
+  latitude    Float? // Decimal degrees (e.g. 25.5941)
+  longitude   Float? // Decimal degrees (e.g. 85.1376)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  ordersShippedTo Order[] @relation("DeliveryAddress")
+  // Relations
+  orders Order[] // Is address pe deliver hue orders
 
   @@index([userId])
-  @@index([district, state])
-  @@index([pincode])
+  @@map("addresses")
 }
 
-//////////////////// KYC DOCUMENT ////////////////////
+// ============================================================
+// MODEL: Product
+// Seeds, Fertilizers, Pesticides, Irrigation, Tools
+// Admin add/edit karega, farmer sirf read karega
+// ============================================================
+model Product {
+  id          String          @id @default(cuid())
+  name        String // Product ka naam
+  category    ProductCategory // Enum se — SEED, FERTILIZER, etc.
+  subCategory String? // e.g. "Hybrid Seed", "Urea", "Drip Kit"
 
-model KycDocument {
-  id     Int  @id @default(autoincrement())
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description String  @db.Text // Lambi description ke liye
+  usageGuide  String? @db.Text // Kaise use karein — usage instructions
 
-  documentType DocumentType
-  fileUrl      String
-  status       KycStatus    @default(PENDING)
+  // Pricing
+  mrp             Decimal @db.Decimal(10, 2) // Maximum Retail Price
+  sellingPrice    Decimal @db.Decimal(10, 2) // Actual selling price
+  discountPercent Int     @default(0) // % discount
+  // Frontend pe calculate kar dega
 
-  reviewedBy   Int?
-  reviewedAt   DateTime?
-  rejectReason String?
+  // Images — array of Cloudinary/S3 URLs
+  images    String[] @default([]) // ["url1", "url2"]
+  thumbnail String? // List view ke liye main image
+
+  // Inventory
+  stock         Int    @default(0) // Current available stock
+  unit          String @default("bag") // kg, litre, bag, piece, etc.
+  lowStockAlert Int    @default(10) // Isse kam hua toh admin ko alert
+
+  // Product metadata
+  brand  String? // Company/Brand naam
+  weight String? // "5 kg", "500 ml"
+  tags   String[] @default([]) // ["rice", "kharif", "paddy"] — search ke liye
+
+  isActive   Boolean @default(true) // False karo toh listing se hata dega
+  isFeatured Boolean @default(false) // Home screen banner mein dikhega
+  isDeleted  Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId])
-  @@index([status])
+  // Relations
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  inventoryLogs InventoryLog[] // Stock changes ka history
+
+  @@index([category]) // Category filter bahut hoga
+  @@index([isActive]) // Active products hi dikhenge
+  @@index([name]) // Search ke liye
+  @@map("products")
 }
 
-//////////////////// FARMER ////////////////////
-
-model Farmer {
-  id     Int  @id @default(autoincrement())
-  userId Int  @unique
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  gstNumber     String?
-  aadhaarNumber String?
-
-  experienceYears Int?
-  primaryCrops    String[] // Main crops this farmer grows
-
-  isProfileComplete Boolean @default(false)
-
-  totalEarnings Decimal  @default(0) @db.Decimal(14, 2)
-  totalOrders   Int      @default(0)
-  rating        Decimal? @db.Decimal(3, 2) // avg rating out of 5.00
-  ratingCount   Int      @default(0)
-
+// ============================================================
+// MODEL: Cart
+// Ek user ka ek cart (one-to-one)
+// Cart session ke liye — order place hone pe items delete ho jaayenge
+// ============================================================
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique // Ek user ka ek hi cart
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  crops            CropDetail[]
-  collections      Collection[]
-  farms            FarmDetail[]
-  orders           Order[]                  @relation("FarmerOrders")
-  shipments        Shipment[]               @relation("FarmerShipments")
-  reviews          Review[]                 @relation("FarmerReviews")
-  fieldAssignments FieldOfficerAssignment[]
+  // Relations
+  items CartItem[]
 
-  @@index([rating])
+  @@map("carts")
 }
 
-//////////////////// FARM DETAIL ////////////////////
-
-model FarmDetail {
-  id       Int    @id @default(autoincrement())
-  farmerId Int
-  farmer   Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-
-  farmName  String?
-  areaAcres Decimal? @db.Decimal(8, 2)
-
-  ownershipType  OwnershipType  @default(OWNED)
-  irrigationType IrrigationType @default(RAINFED)
-  soilType       SoilType?
-
-  state    String?
-  district String?
-  village  String?
-  pincode  String?
-
-  latitude  Float?
-  longitude Float?
-
-  isVerified Boolean   @default(false)
-  verifiedAt DateTime?
-  verifiedBy Int?
-
+// ============================================================
+// MODEL: CartItem
+// Cart mein individual products
+// Quantity update hogi — item remove bhi hoga
+// ============================================================
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int      @default(1) // Kitna chahiye
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  crops CropDetail[]
-
-  @@index([farmerId])
-  @@index([district, state])
+  // Ek cart mein ek product sirf ek baar hona chahiye
+  @@unique([cartId, productId])
+  @@index([cartId])
+  @@map("cart_items")
 }
 
-//////////////////// BUYER ////////////////////
-
-model Buyer {
-  id     Int  @id @default(autoincrement())
-  userId Int  @unique
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  contactPersonName  String?
-  contactPersonPhone String?
-  contactPersonEmail String?
-
-  businessName String?
-  buyerType    BuyerType?
-
-  gstNumber String?
-  panNumber String?
-
-  verificationLevel VerificationLevel @default(BASIC)
-
-  preferredCrops  String[]
-  preferredStates String[]
-
-  deliveryType    DeliveryType @default(DELIVERY)
-  pickupAvailable Boolean      @default(false)
-  creditLimit     Decimal?     @db.Decimal(12, 2)
-  creditUsed      Decimal      @default(0) @db.Decimal(12, 2)
-
-  totalOrders Int      @default(0)
-  totalSpent  Decimal  @default(0) @db.Decimal(14, 2)
-  rating      Decimal? @db.Decimal(3, 2)
-  ratingCount Int      @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  orders      Order[]
-  collections Collection[]
-  reviews     Review[]     @relation("BuyerReviews")
-
-  @@index([verificationLevel])
-  @@index([rating])
-}
-
-//////////////////// CROP ////////////////////
-
-model CropDetail {
-  id       Int         @id @default(autoincrement())
-  farmerId Int
-  farmer   Farmer      @relation(fields: [farmerId], references: [id])
-  farmId   Int?
-  farm     FarmDetail? @relation(fields: [farmId], references: [id])
-
-  cropName    String
-  cropVariety String?
-
-  season              Season?
-  sowingDate          DateTime?
-  expectedHarvestDate DateTime?
-
-  qualityGrade     QualityGrade?
-  organicCertified Boolean       @default(false)
-
-  availableQuantity Decimal? @db.Decimal(10, 2)
-  unit              Unit     @default(QUINTAL)
-  pricePerUnit      Decimal? @db.Decimal(10, 2)
-  minimumOrderQty   Decimal? @db.Decimal(10, 2)
-
-  status CropStatus @default(AVAILABLE)
-
-  images      String[] // array of image URLs
-  description String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  priceHistory PriceHistory[]
-  orders       Order[]        @relation("CropOrders")
-
-  @@index([farmerId])
-  @@index([cropName])
-  @@index([status])
-  @@index([qualityGrade])
-}
-
-//////////////////// PRICE HISTORY ////////////////////
-
-model PriceHistory {
-  id           Int        @id @default(autoincrement())
-  cropDetailId Int
-  cropDetail   CropDetail @relation(fields: [cropDetailId], references: [id], onDelete: Cascade)
-
-  pricePerUnit Decimal  @db.Decimal(10, 2)
-  unit         Unit     @default(QUINTAL)
-  recordedAt   DateTime @default(now())
-
-  source String? // "manual", "mandi_feed", etc.
-
-  @@index([cropDetailId])
-  @@index([recordedAt])
-}
-
-//////////////////// ORDER ////////////////////
-
+// ============================================================
+// MODEL: Order
+// Main order table — har order ka poora detail
+// Delivery aur Pickup dono types handle hote hain yahan
+// ============================================================
 model Order {
-  id Int @id @default(autoincrement())
+  id          String @id @default(cuid())
+  orderNumber String @unique // FM-2024-00001 — human readable
 
-  farmerId     Int
-  buyerId      Int
-  cropDetailId Int?
+  // Farmer kaun hai
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
-  farmer     Farmer      @relation("FarmerOrders", fields: [farmerId], references: [id])
-  buyer      Buyer       @relation(fields: [buyerId], references: [id])
-  cropDetail CropDetail? @relation("CropOrders", fields: [cropDetailId], references: [id])
+  // Order type aur status
+  type   OrderType // DELIVERY ya PICKUP
+  status OrderStatus @default(PLACED)
 
-  cropName     String
-  quantity     Decimal @db.Decimal(10, 2)
-  unit         Unit    @default(QUINTAL)
-  pricePerUnit Decimal @db.Decimal(10, 2)
-  totalAmount  Decimal @db.Decimal(12, 2)
+  addressId String?
+  address   Address? @relation(fields: [addressId], references: [id])
 
-  deliveryType      DeliveryType @default(DELIVERY)
-  deliveryAddressId Int?
-  deliveryAddress   Address?     @relation("DeliveryAddress", fields: [deliveryAddressId], references: [id])
+  // Delivery boy assign hota hai admin se
+  deliveryBoyId String?
+  deliveryBoy   User?   @relation("DeliveryBoyOrders", fields: [deliveryBoyId], references: [id])
 
-  status OrderStatus @default(CREATED)
+  // Pickup ke liye OTP — PICKUP order ke liye generate hota hai
+  // Farmer is OTP ko pickup center pe dikhayega
+  pickupOtp        String? // 6-digit OTP
+  pickupOtpExpiry  DateTime? // OTP expiry time (12 hours)
+  pickupVerifiedAt DateTime? // Kab verify hua
 
-  notes              String?
-  cancellationReason String?
-  cancelledBy        Int? // userId who cancelled
-  cancelledAt        DateTime?
+  // Pricing
+  subtotal       Decimal @db.Decimal(10, 2) // Items ka total (before delivery charge)
+  deliveryCharge Decimal @default(0) @db.Decimal(10, 2) // 0 for pickup
+  discount       Decimal @default(0) @db.Decimal(10, 2) // Any coupon/offer discount
+  totalAmount    Decimal @db.Decimal(10, 2) // Final payable amount
 
-  expectedDeliveryAt DateTime?
-  completedAt        DateTime?
+  // Payment
+  paymentMethod     PaymentMethod @default(COD)
+  paymentStatus     PaymentStatus @default(PENDING)
+  razorpayOrderId   String? // Razorpay se mila order ID
+  razorpayPaymentId String? // Successful payment ka ID
+  paidAt            DateTime? // Kab payment hui
+
+  // Cancellation
+  cancelledAt  DateTime?
+  cancelReason String? // Kyun cancel kiya
+
+  // Tracking notes (admin notes)
+  adminNote String? // Internal note — farmer ko nahi dikhana hai
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  payments    Payment[]
-  shipments   Shipment[]
-  disputes    Dispute[]
-  reviews     Review[]
-  collections Collection[]
+  // Relations
+  items         OrderItem[] // Order ke products
+  statusHistory OrderStatusLog[] // Status change ka timeline
+  notification  Notification[] // Is order se related notifications
 
-  @@index([farmerId])
-  @@index([buyerId])
+  @@index([userId])
   @@index([status])
-  @@index([createdAt])
+  @@index([deliveryBoyId])
+  @@index([orderNumber])
+  @@map("orders")
 }
 
-//////////////////// PAYMENT ////////////////////
+// ============================================================
+// MODEL: OrderItem
+// Order ke andar individual products ka snapshot
+// IMPORTANT: priceAtOrder store karo — product price baad mein
+// change ho sakti hai, order history mein original price chahiye
+// ============================================================
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product @relation(fields: [productId], references: [id])
+  quantity     Int // Kitna liya
+  unit         String // kg, litre, bag — snapshot at time of order
+  priceAtOrder Decimal @db.Decimal(10, 2) // *** IMPORTANT: Order ke waqt ki price ***
+  // Product ka price baad mein change ho toh
+  // yeh record safe rahega
+  productName  String // Product naam ka snapshot — product delete ho toh bhi naam rahega
 
+  @@index([orderId])
+  @@map("order_items")
+}
+
+// ============================================================
+// MODEL: OrderStatusLog
+// Order tracking timeline ke liye
+// Har status change yahan log hoga
+// App mein "Track Order" screen yahan se data legi
+// ============================================================
+model OrderStatusLog {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus // Kya status hua
+  note      String? // Additional info (e.g. "Driver: Ramesh Kumar")
+  updatedBy String? // Admin/system ne update kiya
+  createdAt DateTime    @default(now()) // Kab hua
+
+  @@index([orderId])
+  @@map("order_status_logs")
+}
+
+// ============================================================
+// MODEL: DeliveryLocation
+// Delivery boy ki live location
+// Redis mein bhi store karo (fast reads ke liye)
+// Yahan permanent record ke liye (optional — battery drain hoti hai)
+// ============================================================
+model DeliveryLocation {
+  id            String   @id @default(cuid())
+  orderId       String // Kaunse order ki delivery chal rahi hai
+  deliveryBoyId String // Kaun deliver kar raha hai
+  latitude      Float // Current lat
+  longitude     Float // Current lng
+  recordedAt    DateTime @default(now()) // Kab record hua
+
+  // Note: Frequent updates ke liye sirf Redis use karo
+  // DB mein sirf last location save karo ya har 5 min pe
+  @@index([orderId])
+  @@map("delivery_locations")
+}
+
+// ============================================================
+// MODEL: Payment
+// Payment records — COD aur Razorpay dono
+// Order ke saath one-to-one relation
+// ============================================================
 model Payment {
-  id Int @id @default(autoincrement())
+  id      String        @id @default(cuid())
+  orderId String        @unique // Ek order ka ek payment record
+  amount  Decimal       @db.Decimal(10, 2)
+  method  PaymentMethod
+  status  PaymentStatus @default(PENDING)
 
-  orderId Int
-  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Razorpay specific fields
+  razorpayOrderId   String? // Razorpay ne diya order ID
+  razorpayPaymentId String? // Successful payment ka ID
+  razorpaySignature String? // Webhook verify karne ke liye
 
-  amount Decimal @db.Decimal(12, 2)
+  // COD ke liye
+  collectedBy String? // Delivery boy ka ID jo cash liya
+  collectedAt DateTime? // Kab cash liya
 
-  method PaymentMethod
-  status PaymentStatus @default(PENDING)
-
-  transactionId String?
-  gatewayRef    String? // payment gateway reference
-
-  paidAt        DateTime?
-  failureReason String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([orderId])
-  @@index([status])
-  @@index([transactionId])
-}
-
-//////////////////// SHIPMENT ////////////////////
-
-model Shipment {
-  id Int @id @default(autoincrement())
-
-  orderId Int
-  order   Order @relation(fields: [orderId], references: [id])
-
-  farmerId Int
-  farmer   Farmer @relation("FarmerShipments", fields: [farmerId], references: [id])
-
-  logisticPartnerId Int?
-  logisticPartner   LogisticPartner? @relation(fields: [logisticPartnerId], references: [id])
-
-  trackingNumber String? @unique
-  vehicleNumber  String?
-
-  status ShipmentStatus @default(PENDING)
-
-  dispatchedAt     DateTime?
-  estimatedArrival DateTime?
-  deliveredAt      DateTime?
-
-  proofOfDelivery String? // image URL
-  receiverName    String?
-  receiverPhone   String?
+  failureReason String? // Payment fail kyun hua
+  refundId      String? // Razorpay refund ID
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([orderId])
-  @@index([status])
-  @@index([trackingNumber])
+  @@map("payments")
 }
 
-//////////////////// LOGISTIC PARTNER ////////////////////
-
-model LogisticPartner {
-  id Int @id @default(autoincrement())
-
-  name      String
-  phone     String  @unique
-  email     String?
-  gstNumber String?
-
-  serviceStates String[] // states they operate in
-  isActive      Boolean  @default(true)
-
-  rating      Decimal? @db.Decimal(3, 2)
-  ratingCount Int      @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  shipments Shipment[]
-
-  @@index([isActive])
-}
-
-//////////////////// COLLECTION ////////////////////
-
-model Collection {
-  id Int @id @default(autoincrement())
-
-  farmerId Int
-  buyerId  Int?
-  orderId  Int?
-
-  farmer Farmer @relation(fields: [farmerId], references: [id])
-  buyer  Buyer? @relation(fields: [buyerId], references: [id])
-  order  Order? @relation(fields: [orderId], references: [id])
-
-  cropName String
-  unit     Unit   @default(QUINTAL)
-
-  promisedQuantity Decimal  @db.Decimal(10, 2)
-  receivedQuantity Decimal? @db.Decimal(10, 2)
-
-  promisedDate DateTime?
-  receivedDate DateTime?
-
-  status CollectionStatus @default(PROMISED)
-
-  notes String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([farmerId])
-  @@index([buyerId])
-  @@index([status])
-}
-
-//////////////////// REVIEW ////////////////////
-
-model Review {
-  id Int @id @default(autoincrement())
-
-  giverId Int
-  giver   User @relation("ReviewGiver", fields: [giverId], references: [id])
-
-  targetType ReviewTargetType
-  farmerId   Int?
-  buyerId    Int?
-
-  farmer Farmer? @relation("FarmerReviews", fields: [farmerId], references: [id])
-  buyer  Buyer?  @relation("BuyerReviews", fields: [buyerId], references: [id])
-
-  orderId Int?
-  order   Order? @relation(fields: [orderId], references: [id])
-
-  rating  Int // 1-5
-  comment String?
-  images  String[] // optional photo proof
-
-  isVisible Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([farmerId])
-  @@index([buyerId])
-  @@index([rating])
-}
-
-//////////////////// DISPUTE ////////////////////
-
-model Dispute {
-  id Int @id @default(autoincrement())
-
-  orderId Int
-  order   Order @relation(fields: [orderId], references: [id])
-
-  raisedBy    Int // userId
-  reason      DisputeReason
-  description String
-  evidence    String[] // image/video URLs
-
-  status DisputeStatus @default(OPEN)
-
-  resolvedBy Int? // admin userId
-  resolution String?
-  resolvedAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([orderId])
-  @@index([status])
-}
-
-//////////////////// NOTIFICATION ////////////////////
-
+// ============================================================
+// MODEL: Notification
+// Push notifications ka DB record
+// Firebase FCM se actual push hogi, yahan sirf log
+// Farmer "Notifications" screen mein yahan se data aayega
+// ============================================================
 model Notification {
-  id Int @id @default(autoincrement())
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String // Notification heading
+  body  String // Message text
+  type  NotificationType // Kaunsi type ki notification
 
-  type  NotificationType
-  title String
-  body  String
+  // Deep linking ke liye — notification tap karne pe kahan jaayega
+  refId  String? // Order ID ya product ID
+  screen String? // "OrderDetail", "ProductDetail"
 
-  metadata Json? // e.g. { orderId: 5, amount: 500 }
+  isRead Boolean  @default(false) // Farmer ne dekha ki nahi
+  sentAt DateTime @default(now()) // FCM se kab bheja
 
-  isRead Boolean   @default(false)
-  readAt DateTime?
+  // Is notification ke liye kaunsa order hai (optional relation)
+  orderId String?
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead]) // Unread count ke liye
+  @@index([userId, sentAt]) // Latest notifications ke liye
+  @@map("notifications")
+}
+
+// ============================================================
+// MODEL: InventoryLog
+// Stock changes ka complete history
+// Admin dashboard mein "Inventory" section ke liye
+// Low stock alerts bhi yahan track honge
+// ============================================================
+model InventoryLog {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  changeType     StockChangeReason // Kyun change hua
+  quantityBefore Int // Pehle kitna tha
+  quantityChange Int // Kitna change hua (+/- dono ho sakta hai)
+  quantityAfter  Int // Baad mein kitna hua
+
+  // Reference — order ki wajah se change hua toh order ID
+  referenceId String? // Order ID ya koi aur reference
+  note        String? // Admin ka note
+  updatedBy   String? // Kis admin ne kiya
 
   createdAt DateTime @default(now())
 
-  @@index([userId, isRead])
+  @@index([productId])
   @@index([createdAt])
+  @@map("inventory_logs")
 }
 
-//////////////////// FIELD OFFICER ASSIGNMENT ////////////////////
+// ============================================================
+// MODEL: Banner
+// Home screen ke liye promotional banners
+// Admin dashboard se manage hoga
+// ============================================================
+model Banner {
+  id        String  @id @default(cuid())
+  title     String // Banner heading
+  subtitle  String? // Sub-text
+  imageUrl  String // Banner image URL
+  linkType  String? // "PRODUCT", "CATEGORY", "URL"
+  linkValue String? // Product ID, category naam, ya external URL
 
-model FieldOfficerAssignment {
-  id Int @id @default(autoincrement())
+  isActive  Boolean   @default(true)
+  startDate DateTime? // Kab se dikhao (null = hamesha)
+  endDate   DateTime? // Kab tak dikhao (null = hamesha)
+  sortOrder Int       @default(0) // Sequence — 0 pehle dikhega
+  isDeleted Boolean   @default(false)
 
-  fieldOfficerId Int // userId with role = field_officer
-  farmerId       Int
-  farmer         Farmer @relation(fields: [farmerId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  assignedAt   DateTime  @default(now())
-  unassignedAt DateTime?
-  isActive     Boolean   @default(true)
+  @@map("banners")
+}
 
-  notes String?
+// ============================================================
+// MODEL: PickupCenter
+// Jahan se farmer pickup kar sakta hai
+// Address + lat/lng — maps pe dikhega
+// ============================================================
+model PickupCenter {
+  id        String  @id @default(cuid())
+  name      String // "Patna Main Center", "Muzaffarpur Hub"
+  address   String // Full address
+  latitude  Float // Maps ke liye
+  longitude Float // Maps ke liye
+  phone     String? // Contact number
+  timings   String? // "Mon-Sat 9am-6pm"
+  isActive  Boolean @default(true)
 
-  @@unique([fieldOfficerId, farmerId])
-  @@index([fieldOfficerId])
-  @@index([farmerId])
-  @@index([isActive])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pickup_centers")
+}
+
+// ============================================================
+// MODEL: AdminDashboardCache
+// Dashboard stats bahut expensive queries hain
+// Har request pe calculate mat karo — cache karo
+// Cron job se update karo har 15 min pe
+// ============================================================
+model AdminDashboardCache {
+  id              String   @id @default(cuid())
+  date            DateTime @unique @default(now())
+  totalOrders     Int      @default(0)
+  totalRevenue    Decimal  @default(0) @db.Decimal(12, 2)
+  newFarmers      Int      @default(0)
+  pendingOrders   Int      @default(0)
+  topProductsJson String   @db.Text // JSON string — top 5 products
+  updatedAt       DateTime @updatedAt
+
+  @@map("admin_dashboard_cache")
 }
