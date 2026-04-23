@@ -24,21 +24,23 @@ app.get('/health', (_req, res) => {
 });
 
 // Module routes
-const authRoutes       = require('./modules/auth/auth.routes');
-const farmerRoutes     = require('./modules/farmer/farmer.routes');
-const buyerRoutes      = require('./modules/buyer/routes');
-const addressRoutes    = require('./modules/address/routes');
-const plotRoutes       = require('./modules/plot/routes');
-const cropRoutes       = require('./modules/crop/routes');
+const authRoutes = require('./modules/auth/auth.routes');
+const userRoutes = require('./modules/user/user.routes');
+const farmerRoutes = require('./modules/farmer/farmer.routes');
+const buyerRoutes = require('./modules/buyer/routes');
+const addressRoutes = require('./modules/address/routes');
+const plotRoutes = require('./modules/plot/routes');
+const cropRoutes = require('./modules/crop/routes');
 const collectionRoutes = require('./modules/collection/routes');
 
-app.use('/auth',       authRoutes);        // OTP login
-app.use('/farmer',     farmerRoutes);      // farmer profile
-app.use('/buyer',      buyerRoutes);       // buyer profile
-app.use('/address',    addressRoutes);     // addresses (home/farm/warehouse)
-app.use('/plot',       plotRoutes);        // farmer ke khet
-app.use('/crop',       cropRoutes);        // farmer ke crops
+app.use('/auth', authRoutes);        // OTP login
+app.use('/farmer', farmerRoutes);      // farmer profile
+app.use('/buyer', buyerRoutes);       // buyer profile
+app.use('/address', addressRoutes);     // addresses (home/farm/warehouse)
+app.use('/plot', plotRoutes);        // farmer ke khet
+app.use('/crop', cropRoutes);        // farmer ke crops
 app.use('/collection', collectionRoutes);  // hamari dealings with farmers
+app.use('/users', userRoutes);       // user profile + admin ke liye farmer management
 
 // 404 Global error handlers
 const { notFoundHandler, globalErrorHandler } = require('./common/middleware');
